@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seva — India Hunger Relief &amp; Surplus Food Rescue</title>
+  <meta name="description" content="Real-time meal funding and local surplus food rescue coordination across Mysuru and Indian community relief hubs." />
+
+  <!-- Google Fonts: Fraunces & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Fraunces"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            alabaster: '#FAF8F5',
+            charcoal: '#1C1917',
+            terracotta: '#EA580C',
+            sage: '#16A34A',
+            warmborder: '#E7E5E4',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Leaflet.js CDN (Primary cdnjs with runtime fallback to jsDelivr & unpkg) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <style>
+    :root {
+      --bg-alabaster: #FAF8F5;
+      --text-charcoal: #1C1917;
+      --accent-terracotta: #EA580C;
+      --accent-sage: #16A34A;
+      --border-warm: #E7E5E4;
+    }
+
+    body {
+      background-color: var(--bg-alabaster);
+      color: var(--text-charcoal);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-editorial {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+
+    /* Anchor offset for sticky navbar */
+    section[id],
+    div[id="donate"] {
+      scroll-margin-top: 92px;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].meal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        #EA580C 0%,
+        #EA580C var(--slider-pct, 4.04%),
+        #E7E5E4 var(--slider-pct, 4.04%),
+        #E7E5E4 100%
+      );
+      outline: none;
+      cursor: pointer;
+      transition: filter 150ms ease;
+    }
+
+    input[type="range"].meal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 3px solid #EA580C;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28), 0 1px 3px rgba(28, 25, 23, 0.16);
+      cursor: grab;
+      transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    input[type="range"].meal-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+      box-shadow: 0 5px 14px rgba(234, 88, 12, 0.36), 0 2px 4px rgba(28, 25, 23, 0.2);
+    }
+
+    input[type="range"].meal-slider::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.06);
+    }
+
+    input[type="range"].meal-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      border: 3px solid #EA580C;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.28), 0 1px 3px rgba(28, 25, 23, 0.16);
+      cursor: grab;
+      transition: transform 150ms ease;
+    }
+
+    /* Pulsing animations */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.75;
+      }
+      70% {
+        transform: scale(1.85);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.85);
+        opacity: 0;
+      }
+    }
+
+    .pulse-ring {
+      animation: pulseRing 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    @keyframes highlightRow {
+      0% {
+        background-color: rgba(234, 88, 12, 0.12);
+      }
+      100% {
+        background-color: transparent;
+      }
+    }
+
+    .animate-row-in {
+      animation: highlightRow 2.2s ease-out forwards;
+    }
+
+    /* Leaflet Editorial Overrides & Tailwind Preflight Protection */
+    #leaflet-map {
+      width: 100%;
+      height: 460px;
+      min-height: 420px;
+    }
+
+    @media (min-width: 640px) {
+      #leaflet-map {
+        height: 490px;
+      }
+    }
+
+    .leaflet-container {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background: #F4EFE6;
+    }
+
+    .leaflet-pane img,
+    .leaflet-tile,
+    .leaflet-marker-icon,
+    .leaflet-marker-shadow {
+      max-width: none !important;
+      max-height: none !important;
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: #FFFFFF;
+      color: #1C1917;
+      border-radius: 16px;
+      border: 1px solid #E7E5E4;
+      box-shadow: 0 16px 36px -12px rgba(28, 25, 23, 0.22);
+      padding: 0;
+    }
+
+    .leaflet-popup-content {
+      margin: 14px 16px;
+      min-width: 215px;
+    }
+
+    .leaflet-popup-tip {
+      background: #FFFFFF;
+      border: 1px solid #E7E5E4;
+      box-shadow: none;
+    }
+
+    .leaflet-popup-close-button {
+      top: 10px !important;
+      right: 10px !important;
+      color: #78716C !important;
+      font-size: 18px !important;
+      width: 24px !important;
+      height: 24px !important;
+      line-height: 24px !important;
+      border-radius: 9999px;
+    }
+
+    .leaflet-popup-close-button:hover {
+      background: #F5F2EB !important;
+      color: #1C1917 !important;
+    }
+
+    /* Custom Leaflet Pin Icons */
+    .custom-surplus-marker {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .surplus-marker-pulse {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: rgba(234, 88, 12, 0.32);
+      animation: pulseRing 2.1s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    .surplus-marker-core {
+      position: relative;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #EA580C;
+      border: 2.5px solid #FFFFFF;
+      box-shadow: 0 3px 8px rgba(234, 88, 12, 0.45);
+    }
+
+    .hub-marker-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #1C1917;
+      border: 2.5px solid #16A34A;
+      box-shadow: 0 2px 6px rgba(28, 25, 23, 0.35);
+    }
+  </style>
+</head>
+<body class="bg-[#FAF8F5] text-[#1C1917] selection:bg-[#EA580C]/15 selection:text-[#1C1917] overflow-x-clip">
+
+  <!-- Subtle warm editorial ambient backdrop -->
+  <div aria-hidden="true" class="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[560px] overflow-hidden">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[920px] h-[520px] rounded-full bg-gradient-to-b from-[#FFEDD5]/55 via-[#FEF3C7]/25 to-transparent blur-3xl"></div>
+  </div>
+
+  <!-- 1. TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 bg-[#FAF8F5]/85 backdrop-blur-md border-b border-[#E7E5E4]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="min-h-16 md:h-[72px] py-2.5 md:py-0 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
+
+        <!-- Brand + Live Status Pill -->
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <a href="#impact" class="flex items-center gap-2 sm:gap-2.5 group shrink-0">
+            <span class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#1C1917] text-[#FAF8F5] flex items-center justify-center shadow-sm group-hover:bg-[#EA580C] transition-colors">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 21c4.97 0 9-4.03 9-9H3c0 4.97 4.03 9 9 9Z" />
+                <path d="M7 12c0-2.8 2.2-5 5-5s5 2.2 5 5" />
+                <path d="M12 3v4" />
+                <path d="M8.5 4.5l1.5 2.5" />
+                <path d="M15.5 4.5L14 7" />
+              </svg>
+            </span>
+            <span class="font-editorial text-lg sm:text-[1.35rem] font-semibold tracking-tight text-[#1C1917] whitespace-nowrap">
+              Seva
+            </span>
+          </a>
+
+          <!-- Live Green Status Pill -->
+          <div class="flex items-center gap-2">
+            <span id="system-status-pill" class="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold bg-[#F0FDF4]/90 text-[#15803D] border border-[#BBF7D0] backdrop-blur-md shadow-sm whitespace-nowrap">
+              <span class="relative flex h-2 w-2">
+                <span id="system-status-ping" class="pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#16A34A]"></span>
+                <span id="system-status-dot" class="relative inline-flex rounded-full h-2 w-2 bg-[#16A34A]"></span>
+              </span>
+              <span id="system-status-text">System Online</span>
+            </span>
+
+            <span id="mode-badge" class="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/80 text-[#57534E] border border-[#E7E5E4] backdrop-blur-sm whitespace-nowrap">
+              Preview Mode
+            </span>
+          </div>
+        </div>
+
+        <!-- Desktop Jump Links -->
+        <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-medium text-[#57534E] whitespace-nowrap">
+          <a href="#impact" class="hover:text-[#1C1917] transition-colors py-1">Impact</a>
+          <a href="#donate" class="hover:text-[#1C1917] transition-colors py-1">Donate</a>
+          <a href="#surplus-map" class="hover:text-[#1C1917] transition-colors py-1">Surplus Map</a>
+          <a href="#live-ledger" class="hover:text-[#1C1917] transition-colors py-1">Live Ledger</a>
+        </nav>
+
+        <!-- Primary Action Button -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="nav-open-drawer-btn"
+            class="inline-flex items-center gap-2 bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.98] text-white text-xs sm:text-sm font-semibold px-3.5 sm:px-5 py-2.5 rounded-full shadow-sm shadow-[#EA580C]/25 transition-all cursor-pointer whitespace-nowrap">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>Post Surplus Food</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Quick Jump Strip -->
+      <nav aria-label="Mobile quick links" class="md:hidden flex items-center justify-between gap-2 pb-2.5 pt-1 text-xs font-medium text-[#57534E] overflow-x-auto">
+        <a href="#impact" class="px-3 py-1 rounded-full bg-white border border-[#E7E5E4] hover:border-[#EA580C] whitespace-nowrap">Impact</a>
+        <a href="#donate" class="px-3 py-1 rounded-full bg-white border border-[#E7E5E4] hover:border-[#EA580C] whitespace-nowrap">Donate</a>
+        <a href="#surplus-map" class="px-3 py-1 rounded-full bg-white border border-[#E7E5E4] hover:border-[#EA580C] whitespace-nowrap">Surplus Map</a>
+        <a href="#live-ledger" class="px-3 py-1 rounded-full bg-white border border-[#E7E5E4] hover:border-[#EA580C] whitespace-nowrap">Live Ledger</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- 2. LIVE IMPACT HERO & 1-CLICK MEAL CALCULATOR -->
+    <section id="impact" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-14 sm:pb-20">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+
+        <!-- Left Editorial Column & Live Total Meals Counter -->
+        <div class="lg:col-span-7 space-y-7 pt-1">
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-[#E7E5E4] text-xs font-semibold text-[#57534E] shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>
+            <span>India Hunger Relief &amp; Mysuru Food Rescue Network</span>
+          </div>
+
+          <h1 class="font-editorial text-4xl sm:text-5xl lg:text-[3.4rem] font-semibold tracking-tight text-[#1C1917] leading-[1.08]">
+            Every surplus meal rescued. Every rupee turned into <span class="italic text-[#EA580C]">nourishment.</span>
+          </h1>
+
+          <p class="text-base sm:text-lg text-[#57534E] leading-relaxed max-w-2xl">
+            Seva pairs instant meal funding (<strong class="font-semibold text-[#1C1917]">₹25 = 1 meal</strong>) with real-time local surplus food dispatch across Mysuru and India, connecting generous supporters, hospitality partners, and community kitchens on one transparent ledger.
+          </p>
+
+          <!-- Live Impact Counter Card -->
+          <div class="bg-white/95 backdrop-blur-sm border border-[#E7E5E4] rounded-3xl p-6 sm:p-8 shadow-[0_16px_44px_-18px_rgba(28,25,23,0.1)]">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <span class="text-xs font-bold uppercase tracking-[0.14em] text-[#78716C]">
+                Total Meals Funded
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D]">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+                </svg>
+                Live Network Counter
+              </span>
+            </div>
+
+            <div class="flex items-baseline gap-3 flex-wrap">
+              <span id="total-meals-counter" class="font-editorial text-5xl sm:text-6xl font-bold tracking-tight text-[#1C1917] tabular-nums">
+                1,420
+              </span>
+              <span class="text-lg sm:text-xl font-medium text-[#57534E]">
+                nutritious meals funded
+              </span>
+            </div>
+
+            <div class="mt-6 pt-6 border-t border-[#E7E5E4] grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+              <div>
+                <p class="text-xs font-medium text-[#78716C]">Surplus Servings Ready</p>
+                <p id="stat-surplus-servings" class="mt-1 text-xl font-bold text-[#1C1917] tabular-nums">0 servings</p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-[#78716C]">Active Rescue Pickups</p>
+                <p id="stat-active-pickups" class="mt-1 text-xl font-bold text-[#1C1917] tabular-nums">0 hubs</p>
+              </div>
+              <div>
+                <p class="text-xs font-medium text-[#78716C]">Impact Conversion</p>
+                <p class="mt-1 text-xl font-bold text-[#16A34A]">₹25 = 1 Meal</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Secondary Quick Links -->
+          <div class="flex flex-wrap items-center gap-5 pt-1 text-sm font-semibold">
+            <a href="#surplus-map" class="inline-flex items-center gap-2 text-[#1C1917] hover:text-[#EA580C] transition-colors">
+              <span>Explore Surplus Food Map</span>
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </a>
+            <span class="text-[#E7E5E4]">|</span>
+            <a href="#live-ledger" class="inline-flex items-center gap-2 text-[#57534E] hover:text-[#1C1917] transition-colors">
+              <span>Inspect Transparent Live Ledger</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Right Column: 1-Click Meal Calculator & Donation Card -->
+        <div id="donate" class="lg:col-span-5">
+          <div class="bg-white border border-[#E7E5E4] rounded-3xl p-6 sm:p-8 shadow-[0_24px_56px_-22px_rgba(28,25,23,0.14)]">
+            <div class="flex items-start justify-between gap-3 mb-6">
+              <div>
+                <h2 class="font-editorial text-2xl font-semibold text-[#1C1917]">
+                  1-Click Meal Calculator
+                </h2>
+                <p class="text-sm text-[#57534E] mt-1">
+                  100% direct food allocation to frontline hubs
+                </p>
+              </div>
+              <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] shrink-0">
+                ₹25 = 1 Meal
+              </span>
+            </div>
+
+            <!-- Dynamic Meal Output Banner -->
+            <div class="bg-[#FAF8F5] border border-[#E7E5E4] rounded-2xl p-5 mb-6 flex items-center justify-between gap-4">
+              <div>
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#78716C]">
+                  Your Contribution
+                </span>
+                <span id="calc-amount-display" class="font-editorial text-3xl font-bold text-[#1C1917] tabular-nums">
+                  ₹500
+                </span>
+              </div>
+
+              <div class="w-9 h-9 rounded-full bg-white border border-[#E7E5E4] flex items-center justify-center text-[#EA580C] shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </div>
+
+              <div class="text-right">
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                  Direct Impact
+                </span>
+                <div class="flex items-baseline justify-end gap-1.5">
+                  <span id="calc-meals-display" class="font-editorial text-3xl font-bold text-[#EA580C] tabular-nums">
+                    20
+                  </span>
+                  <span class="text-sm font-semibold text-[#1C1917]">meals</span>
+                </div>
+              </div>
+            </div>
+
+            <form id="donate-form" class="space-y-5">
+              <!-- Quick-Select Buttons -->
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-[#57534E] mb-2.5">
+                  Quick-Select Amount
+                </label>
+                <div class="grid grid-cols-4 gap-2.5">
+                  <button type="button" data-preset="100" class="preset-amount-btn py-2.5 rounded-xl text-sm font-semibold border border-[#E7E5E4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#EA580C] transition-all cursor-pointer">
+                    ₹100
+                  </button>
+                  <button type="button" data-preset="250" class="preset-amount-btn py-2.5 rounded-xl text-sm font-semibold border border-[#E7E5E4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#EA580C] transition-all cursor-pointer">
+                    ₹250
+                  </button>
+                  <button type="button" data-preset="500" class="preset-amount-btn py-2.5 rounded-xl text-sm font-semibold border border-[#EA580C] bg-[#EA580C] text-white shadow-sm shadow-[#EA580C]/20 transition-all cursor-pointer">
+                    ₹500
+                  </button>
+                  <button type="button" data-preset="1000" class="preset-amount-btn py-2.5 rounded-xl text-sm font-semibold border border-[#E7E5E4] bg-[#FAF8F5] text-[#1C1917] hover:border-[#EA580C] transition-all cursor-pointer">
+                    ₹1,000
+                  </button>
+                </div>
+              </div>
+
+              <!-- Range Slider (₹50 to ₹5,000) -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label for="donation-slider" class="text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+                    Adjust Amount (₹50 – ₹5,000)
+                  </label>
+                  <span id="slider-live-badge" class="text-xs font-bold text-[#EA580C] tabular-nums">
+                    ₹500 INR
+                  </span>
+                </div>
+                <input
+                  id="donation-slider"
+                  type="range"
+                  min="50"
+                  max="5000"
+                  step="25"
+                  value="500"
+                  class="meal-slider"
+                  aria-label="Donation amount in Indian Rupees"
+                />
+                <div class="flex justify-between text-[11px] font-medium text-[#78716C] mt-1.5">
+                  <span>₹50 (2 meals)</span>
+                  <span>₹2,500 (100 meals)</span>
+                  <span>₹5,000 (200 meals)</span>
+                </div>
+              </div>
+
+              <!-- Donor Name -->
+              <div>
+                <label for="donor-name" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                  Donor Name <span class="font-normal text-[#78716C]">(optional)</span>
+                </label>
+                <input
+                  id="donor-name"
+                  type="text"
+                  maxlength="100"
+                  placeholder="Anonymous Supporter"
+                  class="w-full px-4 py-3 rounded-xl bg-[#FAF8F5] border border-[#E7E5E4] text-sm text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:bg-white focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all"
+                />
+              </div>
+
+              <!-- Allocation Region -->
+              <div>
+                <label for="allocation-region" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+                  Allocation Region
+                </label>
+                <div class="relative">
+                  <select
+                    id="allocation-region"
+                    class="w-full appearance-none px-4 py-3 pr-10 rounded-xl bg-[#FAF8F5] border border-[#E7E5E4] text-sm font-medium text-[#1C1917] focus:outline-none focus:bg-white focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all cursor-pointer"
+                  >
+                    <option value="Mysuru Community Kitchens" selected>Mysuru Community Kitchens</option>
+                    <option value="Mysuru Student &amp; Elder Hostels">Mysuru Student &amp; Elder Hostels</option>
+                    <option value="Karnataka Rural Food Relief">Karnataka Rural Food Relief</option>
+                    <option value="India Emergency Food Aid">India Emergency Food Aid</option>
+                  </select>
+                  <svg class="pointer-events-none w-4 h-4 text-[#57534E] absolute right-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </div>
+              </div>
+
+              <!-- Primary CTA -->
+              <button
+                id="fund-meals-btn"
+                type="submit"
+                class="w-full py-3.5 px-6 rounded-2xl bg-[#EA580C] hover:bg-[#C2410C] active:scale-[0.99] text-white font-semibold text-base shadow-md shadow-[#EA580C]/25 transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                <span id="fund-btn-label">Fund Meals Now</span>
+                <svg id="fund-btn-arrow" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M12 5l7 7-7 7" />
+                </svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. INTERACTIVE GLOBAL RELIEF & LOCAL SURPLUS MAP -->
+    <section id="surplus-map" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-[#E7E5E4]">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-7">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-[0.14em] text-[#EA580C]">
+            Geographic Coordination
+          </span>
+          <h2 class="font-editorial text-3xl sm:text-4xl font-semibold text-[#1C1917] mt-1.5">
+            Mysuru Surplus &amp; Relief Hub Map
+          </h2>
+          <p class="text-sm sm:text-base text-[#57534E] mt-2 max-w-2xl">
+            Click any pin across Mysuru localities and regional hubs to inspect live restaurant, hostel, and kalyana mantapa surplus pickups ready for rescue.
+          </p>
+        </div>
+
+        <!-- Map Filter Pills -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-map-filter="all" class="map-filter-btn px-3.5 py-2 rounded-full text-xs font-semibold bg-[#1C1917] text-white transition-colors cursor-pointer">
+            All Pins
+          </button>
+          <button type="button" data-map-filter="surplus" class="map-filter-btn px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-[#57534E] border border-[#E7E5E4] hover:border-[#EA580C] transition-colors cursor-pointer">
+            Surplus Pickups
+          </button>
+          <button type="button" data-map-filter="hubs" class="map-filter-btn px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-[#57534E] border border-[#E7E5E4] hover:border-[#16A34A] transition-colors cursor-pointer">
+            Relief Hubs
+          </button>
+          <button type="button" id="reset-map-view-btn" class="px-3.5 py-2 rounded-full text-xs font-semibold bg-[#FAF8F5] text-[#57534E] border border-[#E7E5E4] hover:bg-white hover:text-[#1C1917] transition-colors cursor-pointer">
+            Mysuru View
+          </button>
+          <button type="button" id="india-map-view-btn" class="px-3.5 py-2 rounded-full text-xs font-semibold bg-[#FAF8F5] text-[#57534E] border border-[#E7E5E4] hover:bg-white hover:text-[#1C1917] transition-colors cursor-pointer">
+            India View
+          </button>
+          <button type="button" id="map-config-toggle-btn" class="px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-[#1C1917] border border-[#E7E5E4] hover:border-[#EA580C] transition-colors cursor-pointer">
+            Map Key / Layer
+          </button>
+        </div>
+      </div>
+
+      <!-- Optional Map API Key & Tile Provider Bar -->
+      <div id="map-config-panel" class="hidden mb-4 bg-white border border-[#E7E5E4] rounded-2xl p-4 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-end gap-3">
+          <div class="sm:w-56">
+            <label for="map-provider-select" class="block text-[11px] font-semibold uppercase tracking-wider text-[#57534E] mb-1">
+              Map Tile Provider
+            </label>
+            <select id="map-provider-select" class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E7E5E4] text-xs font-medium text-[#1C1917] focus:outline-none focus:border-[#EA580C]">
+              <option value="auto">Auto (Free Keyless Maps)</option>
+              <option value="esri">Esri World Street (Keyless)</option>
+              <option value="hot">Humanitarian OSM (Keyless)</option>
+              <option value="esri-topo">Esri World Topo (Keyless)</option>
+              <option value="geoapify">Geoapify (API Key)</option>
+              <option value="mapbox">Mapbox Streets (Access Token)</option>
+              <option value="stadia">Stadia Maps (API Key)</option>
+            </select>
+          </div>
+          <div class="flex-1">
+            <label for="map-api-key-input" class="block text-[11px] font-semibold uppercase tracking-wider text-[#57534E] mb-1">
+              Optional Map API Key <span class="font-normal text-[#78716C]">(only needed for Geoapify / Mapbox / Stadia)</span>
+            </label>
+            <input
+              id="map-api-key-input"
+              type="password"
+              placeholder="Paste Geoapify, Mapbox (pk...), or Stadia API key — or leave blank for free maps"
+              class="w-full px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E7E5E4] text-xs text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#EA580C]"
+            />
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="apply-map-config-btn" class="px-4 py-2 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold transition-colors cursor-pointer">
+              Apply Map
+            </button>
+            <button type="button" id="clear-map-key-btn" class="px-3 py-2 rounded-xl bg-[#FAF8F5] border border-[#E7E5E4] text-xs font-medium text-[#57534E] hover:text-[#1C1917] transition-colors cursor-pointer">
+              Reset Key
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative bg-white border border-[#E7E5E4] rounded-3xl overflow-hidden shadow-[0_14px_40px_-18px_rgba(28,25,23,0.1)]">
+        <div id="leaflet-map" class="w-full h-[420px] sm:h-[490px] z-10"></div>
+
+        <!-- Floating Glassmorphic Legend -->
+        <div class="pointer-events-none absolute bottom-4 left-4 z-[400] bg-white/90 backdrop-blur-md border border-[#E7E5E4] rounded-2xl px-4 py-2.5 shadow-sm flex flex-wrap items-center gap-4 text-xs font-medium text-[#1C1917]">
+          <span class="inline-flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#EA580C] ring-4 ring-[#EA580C]/20"></span>
+            Live Surplus Pickup
+          </span>
+          <span class="inline-flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#1C1917] border-2 border-[#16A34A]"></span>
+            Active Relief Hub
+          </span>
+          <span id="map-provider-badge" class="text-[11px] font-semibold text-[#57534E] border-l border-[#E7E5E4] pl-3">
+            Esri Street Map
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. LIVE SURPLUS FOOD RESCUE BOARD -->
+    <section id="surplus-board" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-[#E7E5E4]">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-5 mb-8">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-[0.14em] text-[#16A34A]">
+            Food Rescue Dispatch
+          </span>
+          <h2 class="font-editorial text-3xl sm:text-4xl font-semibold text-[#1C1917] mt-1.5">
+            Live Surplus Food Rescue Board
+          </h2>
+          <p class="text-sm sm:text-base text-[#57534E] mt-2 max-w-2xl">
+            Verified surplus meals posted by restaurants, bakeries, markets, and community events ready for immediate collection.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <span id="surplus-count-badge" class="inline-flex items-center px-3.5 py-2 rounded-full text-xs font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+            0 Available Listings
+          </span>
+          <button
+            type="button"
+            id="board-open-drawer-btn"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold bg-[#1C1917] hover:bg-[#EA580C] text-white transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Post Surplus
+          </button>
+        </div>
+      </div>
+
+      <div id="surplus-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- 5. TRANSPARENT LIVE LEDGER FEED -->
+    <section id="live-ledger" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 border-t border-[#E7E5E4]">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-[0.14em] text-[#EA580C]">
+            Radical Transparency
+          </span>
+          <h2 class="font-editorial text-3xl sm:text-4xl font-semibold text-[#1C1917] mt-1.5">
+            Transparent Live Ledger
+          </h2>
+          <p class="text-sm sm:text-base text-[#57534E] mt-2 max-w-2xl">
+            Real-time audit stream of the most recent meal contributions, allocations, and verified humanitarian impact.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="refresh-stats-btn"
+          class="self-start md:self-auto inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white border border-[#E7E5E4] text-[#57534E] hover:text-[#1C1917] hover:border-[#1C1917] transition-colors cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          Refresh Feed
+        </button>
+      </div>
+
+      <div class="bg-white border border-[#E7E5E4] rounded-3xl overflow-hidden shadow-[0_12px_36px_-18px_rgba(28,25,23,0.08)]">
+        <div class="bg-[#F6F2EB] px-5 sm:px-7 py-3.5 border-b border-[#E7E5E4] flex items-center justify-between gap-4 text-xs font-semibold uppercase tracking-wider text-[#57534E]">
+          <span>Latest Verified Contributions</span>
+          <span id="ledger-sync-label" class="inline-flex items-center gap-1.5 text-[#15803D]">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+            Real-Time Stream
+          </span>
+        </div>
+
+        <ul id="ledger-list" class="divide-y divide-[#E7E5E4]">
+          <!-- Populated dynamically -->
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-[#E7E5E4] bg-[#F5F1EA]/70 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#57534E]">
+      <div class="space-y-1">
+        <p class="font-semibold text-[#1C1917]">
+          Seva — India Hunger Relief &amp; Mysuru Food Rescue Network
+        </p>
+        <p id="footer-architecture-note">
+          Serverless Free-Tier Architecture: Static Web App &bull; AWS Lambda Function URL &bull; DynamoDB
+        </p>
+      </div>
+      <div class="flex items-center gap-4">
+        <button
+          type="button"
+          id="reset-demo-btn"
+          class="hidden px-3 py-1.5 rounded-full border border-[#E7E5E4] bg-white hover:border-[#EA580C] hover:text-[#EA580C] font-medium transition-colors cursor-pointer"
+        >
+          Reset Demo Data
+        </button>
+        <a href="#impact" class="font-semibold text-[#1C1917] hover:text-[#EA580C] transition-colors">
+          Back to top ↑
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- SLIDE-OVER DRAWER FOR POSTING SURPLUS FOOD -->
+  <div id="surplus-drawer-root" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <!-- Backdrop -->
+    <div id="surplus-drawer-backdrop" class="fixed inset-0 bg-[#1C1917]/40 backdrop-blur-sm opacity-0 transition-opacity duration-300"></div>
+
+    <!-- Drawer Panel -->
+    <div id="surplus-drawer-panel" class="fixed inset-y-0 right-0 w-full max-w-md bg-[#FAF8F5] border-l border-[#E7E5E4] shadow-2xl flex flex-col translate-x-full transition-transform duration-300 ease-out">
+      <div class="px-6 py-5 border-b border-[#E7E5E4] bg-white flex items-start justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA] mb-2">
+            Rapid Surplus Dispatch
+          </span>
+          <h2 id="drawer-title" class="font-editorial text-2xl font-semibold text-[#1C1917]">
+            Post Surplus Food
+          </h2>
+          <p class="text-xs text-[#57534E] mt-1">
+            Publish available meals or produce so local rescue hubs can route pickup immediately.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          id="close-drawer-btn"
+          aria-label="Close surplus form drawer"
+          class="p-2 rounded-full text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="surplus-form" class="flex-1 overflow-y-auto p-6 space-y-5">
+        <div>
+          <label for="surplus-org" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+            Organization Name <span class="text-[#EA580C]">*</span>
+          </label>
+          <input
+            id="surplus-org"
+            type="text"
+            required
+            maxlength="120"
+            placeholder="e.g., Gokulam Annapoorna Kitchen"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-[#E7E5E4] text-sm text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all"
+          />
+        </div>
+
+        <div>
+          <label for="surplus-food" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+            Food Description <span class="text-[#EA580C]">*</span>
+          </label>
+          <textarea
+            id="surplus-food"
+            required
+            rows="3"
+            maxlength="280"
+            placeholder="e.g., Warm bisibele bath, chapati packs &amp; fresh fruit crates"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-[#E7E5E4] text-sm text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all resize-none"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="surplus-servings" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+            Estimated Servings <span class="text-[#EA580C]">*</span>
+          </label>
+          <input
+            id="surplus-servings"
+            type="number"
+            required
+            min="1"
+            max="10000"
+            step="1"
+            placeholder="e.g., 60"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-[#E7E5E4] text-sm text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all"
+          />
+        </div>
+
+        <div>
+          <label for="surplus-location" class="block text-sm font-semibold text-[#1C1917] mb-1.5">
+            Mysuru Locality / City <span class="text-[#EA580C]">*</span>
+          </label>
+          <input
+            id="surplus-location"
+            type="text"
+            required
+            maxlength="120"
+            placeholder="e.g., Saraswathipuram, Mysuru"
+            class="w-full px-4 py-3 rounded-xl bg-white border border-[#E7E5E4] text-sm text-[#1C1917] placeholder-[#78716C] focus:outline-none focus:border-[#EA580C] focus:ring-2 focus:ring-[#EA580C]/15 transition-all"
+          />
+          <div class="mt-2.5 flex flex-wrap gap-1.5">
+            <span class="text-[11px] text-[#78716C] self-center mr-1">Mysuru localities:</span>
+            <button type="button" data-city="Gokulam, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">Gokulam</button>
+            <button type="button" data-city="Vijayanagar, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">Vijayanagar</button>
+            <button type="button" data-city="Kuvempunagar, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">Kuvempunagar</button>
+            <button type="button" data-city="Saraswathipuram, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">Saraswathipuram</button>
+            <button type="button" data-city="VV Mohalla, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">VV Mohalla</button>
+            <button type="button" data-city="Hebbal, Mysuru" class="city-chip px-2.5 py-1 rounded-full text-[11px] font-medium bg-white border border-[#E7E5E4] text-[#57534E] hover:border-[#EA580C] hover:text-[#EA580C] transition-colors cursor-pointer">Hebbal</button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] p-4 text-xs text-[#15803D] leading-relaxed">
+          <strong class="font-semibold">Instant Map Pinning:</strong> Once submitted, your listing immediately appears on the Live Surplus Rescue Board and places an active pickup marker on the map.
+        </div>
+      </form>
+
+      <div class="p-6 border-t border-[#E7E5E4] bg-white flex items-center gap-3">
+        <button
+          type="button"
+          id="cancel-drawer-btn"
+          class="px-5 py-3 rounded-xl border border-[#E7E5E4] text-sm font-semibold text-[#57534E] hover:text-[#1C1917] hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          form="surplus-form"
+          id="submit-surplus-btn"
+          class="flex-1 py-3 px-5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-sm font-semibold shadow-sm shadow-[#EA580C]/25 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          Publish Surplus Listing
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" aria-live="polite" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-3 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    const API_URL = "YOUR_LAMBDA_FUNCTION_URL_HERE";
+    const MAP_API_KEY = "OPTIONAL_MAP_API_KEY_HERE"; // Optional: Geoapify, Mapbox (pk...), or Stadia Maps key (free keyless maps work automatically)
+    const MAP_PROVIDER = "auto"; // "auto" | "esri" | "hot" | "esri-topo" | "geoapify" | "mapbox" | "stadia"
+
+    (() => {
+      const PLACEHOLDER_URL = "YOUR_LAMBDA_FUNCTION_URL_HERE";
+      const PLACEHOLDER_MAP_KEY = "OPTIONAL_MAP_API_KEY_HERE";
+      const MAP_STORAGE_KEY = "seva_map_config_v3";
+      const BASE_API_URL = (API_URL || "").trim().replace(/\/+$/, "");
+      const IS_DEMO_MODE = !BASE_API_URL || BASE_API_URL === PLACEHOLDER_URL;
+      const STORAGE_KEY = "seva_mysuru_inr_v2";
+      const BASE_MEALS_COUNT = 1420;
+      const MEAL_COST_INR = 25;
+      const MYSURU_CENTER = [12.3052, 76.6394];
+
+      // Active Mysuru & India relief hubs rendered on the Leaflet map
+      const RELIEF_HUBS = [
+        {
+          id: "hub-devaraja",
+          name: "Devaraja Market Food Rescue Hub",
+          region: "Mysuru Community Kitchens",
+          location: "Devaraja Mohalla, Mysuru",
+          coords: [12.3095, 76.6522],
+          capacity: "Central Mysuru rapid distribution",
+        },
+        {
+          id: "hub-gokulam",
+          name: "Gokulam Community Cold-Chain Depot",
+          region: "Mysuru Community Kitchens",
+          location: "Gokulam 3rd Stage, Mysuru",
+          coords: [12.3292, 76.6215],
+          capacity: "4,500 daily tiffin & meal packs",
+        },
+        {
+          id: "hub-kuvempunagar",
+          name: "Kuvempunagar Annapoorna Relay",
+          region: "Mysuru Student & Elder Hostels",
+          location: "Kuvempunagar, Mysuru",
+          coords: [12.2855, 76.6285],
+          capacity: "South Mysuru hostel & kitchen network",
+        },
+        {
+          id: "hub-hebbal",
+          name: "Hebbal Industrial Canteen Hub",
+          region: "Mysuru Community Kitchens",
+          location: "Hebbal, Mysuru",
+          coords: [12.3545, 76.6120],
+          capacity: "Campus & industrial surplus pickup fleet",
+        },
+        {
+          id: "hub-siddhartha",
+          name: "Siddhartha Layout Relief Kitchen",
+          region: "Mysuru Student & Elder Hostels",
+          location: "Siddhartha Layout, Mysuru",
+          coords: [12.2990, 76.6845],
+          capacity: "East Mysuru ward pantry hub",
+        },
+        {
+          id: "hub-nazarbad",
+          name: "Nazarbad Civic Pantry",
+          region: "Mysuru Community Kitchens",
+          location: "Nazarbad, Mysuru",
+          coords: [12.3036, 76.6660],
+          capacity: "2,200 daily fresh meals served",
+        },
+        {
+          id: "hub-bengaluru",
+          name: "Bengaluru Karnataka Logistics Hub",
+          region: "Karnataka Rural Food Relief",
+          location: "Bengaluru, Karnataka",
+          coords: [12.9716, 77.5946],
+          capacity: "38,000 regional daily meal rations",
+        },
+      ];
+
+      // Mysuru localities & Indian city coordinates for instant offline pinning
+      const CITY_COORDS = {
+        "gokulam": [12.3264, 76.6258],
+        "vv mohalla": [12.3168, 76.6290],
+        "vani vilas mohalla": [12.3168, 76.6290],
+        "vontikoppal": [12.3176, 76.6262],
+        "jayalakshmipuram": [12.3186, 76.6184],
+        "saraswathipuram": [12.3025, 76.6295],
+        "kuvempunagar": [12.2886, 76.6238],
+        "vijayanagar": [12.3278, 76.6062],
+        "hebbal": [12.3522, 76.6095],
+        "hebbal, bengaluru": [13.0358, 77.5970],
+        "yadavagiri": [12.3220, 76.6368],
+        "nazarbad": [12.3036, 76.6660],
+        "siddhartha layout": [12.2974, 76.6820],
+        "bogadi": [12.2995, 76.5975],
+        "bannimantap": [12.3324, 76.6562],
+        "agrahara": [12.2965, 76.6510],
+        "kr mohalla": [12.2965, 76.6510],
+        "devaraja mohalla": [12.3095, 76.6522],
+        "chamundipuram": [12.2928, 76.6435],
+        "lakshmipuram": [12.3018, 76.6408],
+        "dattagalli": [12.2756, 76.6152],
+        "ramakrishna nagar": [12.2852, 76.6094],
+        "alanahalli": [12.2952, 76.6975],
+        "hootagalli": [12.3456, 76.5824],
+        "metagalli": [12.3490, 76.6364],
+        "jayanagar": [12.2950, 76.6350],
+        "jayanagar, bengaluru": [12.9308, 77.5838],
+        "ashokapuram": [12.2862, 76.6422],
+        "bandipalya": [12.2598, 76.6668],
+        "ittigegud": [12.3002, 76.6602],
+        "mandi mohalla": [12.3172, 76.6524],
+        "vidyaranyapuram": [12.2815, 76.6474],
+        "jp nagar": [12.2686, 76.6416],
+        "tk layout": [12.2948, 76.6164],
+        "mysuru": [12.3052, 76.6394],
+        "mysore": [12.3052, 76.6394],
+        "nanjangud": [12.1190, 76.6806],
+        "srirangapatna": [12.4232, 76.6914],
+        "mandya": [12.5218, 76.8951],
+        "hassan": [13.0033, 76.1004],
+        "madikeri": [12.4244, 75.7382],
+        "kodagu": [12.3375, 75.8069],
+        "bengaluru": [12.9716, 77.5946],
+        "bangalore": [12.9716, 77.5946],
+        "mangaluru": [12.9141, 74.8560],
+        "hubballi": [15.3647, 75.1240],
+        "tumakuru": [13.3379, 77.1173],
+        "mumbai": [19.0760, 72.8777],
+        "delhi": [28.6139, 77.2090],
+        "new delhi": [28.6139, 77.2090],
+        "hyderabad": [17.3850, 78.4867],
+        "chennai": [13.0827, 80.2707],
+        "kolkata": [22.5726, 88.3639],
+        "pune": [18.5204, 73.8567],
+        "kochi": [9.9312, 76.2673],
+        "ahmedabad": [23.0225, 72.5714],
+        "jaipur": [26.9124, 75.7873],
+        "india": [20.5937, 78.9629],
+      };
+
+      const state = {
+        totalMeals: BASE_MEALS_COUNT,
+        displayedMeals: BASE_MEALS_COUNT,
+        recentDonations: [],
+        surplusListings: [],
+        selectedAmount: 500,
+        mapFilter: "all",
+        latestDonationId: null,
+        geocodeCache: {},
+        mapMarkersById: {},
+      };
+
+      // DOM References
+      const els = {
+        totalMealsCounter: document.getElementById("total-meals-counter"),
+        statSurplusServings: document.getElementById("stat-surplus-servings"),
+        statActivePickups: document.getElementById("stat-active-pickups"),
+        modeBadge: document.getElementById("mode-badge"),
+        statusText: document.getElementById("system-status-text"),
+        statusPill: document.getElementById("system-status-pill"),
+        statusDot: document.getElementById("system-status-dot"),
+        statusPing: document.getElementById("system-status-ping"),
+        calcAmountDisplay: document.getElementById("calc-amount-display"),
+        calcMealsDisplay: document.getElementById("calc-meals-display"),
+        sliderLiveBadge: document.getElementById("slider-live-badge"),
+        donationSlider: document.getElementById("donation-slider"),
+        presetBtns: document.querySelectorAll(".preset-amount-btn"),
+        donateForm: document.getElementById("donate-form"),
+        donorName: document.getElementById("donor-name"),
+        allocationRegion: document.getElementById("allocation-region"),
+        fundMealsBtn: document.getElementById("fund-meals-btn"),
+        fundBtnLabel: document.getElementById("fund-btn-label"),
+        fundBtnArrow: document.getElementById("fund-btn-arrow"),
+        surplusGrid: document.getElementById("surplus-grid"),
+        surplusCountBadge: document.getElementById("surplus-count-badge"),
+        ledgerList: document.getElementById("ledger-list"),
+        ledgerSyncLabel: document.getElementById("ledger-sync-label"),
+        refreshStatsBtn: document.getElementById("refresh-stats-btn"),
+        mapFilterBtns: document.querySelectorAll(".map-filter-btn"),
+        resetMapViewBtn: document.getElementById("reset-map-view-btn"),
+        indiaMapViewBtn: document.getElementById("india-map-view-btn"),
+        mapConfigToggleBtn: document.getElementById("map-config-toggle-btn"),
+        mapConfigPanel: document.getElementById("map-config-panel"),
+        mapProviderSelect: document.getElementById("map-provider-select"),
+        mapApiKeyInput: document.getElementById("map-api-key-input"),
+        applyMapConfigBtn: document.getElementById("apply-map-config-btn"),
+        clearMapKeyBtn: document.getElementById("clear-map-key-btn"),
+        mapProviderBadge: document.getElementById("map-provider-badge"),
+        drawerRoot: document.getElementById("surplus-drawer-root"),
+        drawerBackdrop: document.getElementById("surplus-drawer-backdrop"),
+        drawerPanel: document.getElementById("surplus-drawer-panel"),
+        navOpenDrawerBtn: document.getElementById("nav-open-drawer-btn"),
+        boardOpenDrawerBtn: document.getElementById("board-open-drawer-btn"),
+        closeDrawerBtn: document.getElementById("close-drawer-btn"),
+        cancelDrawerBtn: document.getElementById("cancel-drawer-btn"),
+        surplusForm: document.getElementById("surplus-form"),
+        surplusOrg: document.getElementById("surplus-org"),
+        surplusFood: document.getElementById("surplus-food"),
+        surplusServings: document.getElementById("surplus-servings"),
+        surplusLocation: document.getElementById("surplus-location"),
+        submitSurplusBtn: document.getElementById("submit-surplus-btn"),
+        cityChips: document.querySelectorAll(".city-chip"),
+        toastContainer: document.getElementById("toast-container"),
+        resetDemoBtn: document.getElementById("reset-demo-btn"),
+      };
+
+      // Leaflet map state
+      let map = null;
+      let baseTileLayer = null;
+      let hubsLayer = null;
+      let surplusLayer = null;
+      let activeTileIndex = 0;
+
+      function getSavedMapConfig() {
+        const inlineKey = (MAP_API_KEY || "").trim();
+        const validInlineKey = inlineKey && inlineKey !== PLACEHOLDER_MAP_KEY ? inlineKey : "";
+        let stored = {};
+        try {
+          stored = JSON.parse(localStorage.getItem(MAP_STORAGE_KEY) || "{}");
+        } catch (_) {}
+        return {
+          provider: stored.provider || MAP_PROVIDER || "auto",
+          apiKey: (stored.apiKey || validInlineKey || "").trim(),
+        };
+      }
+
+      function saveMapConfig(provider, apiKey) {
+        try {
+          localStorage.setItem(MAP_STORAGE_KEY, JSON.stringify({ provider, apiKey }));
+        } catch (_) {}
+      }
+
+      function buildTileProviderChain(provider, apiKey) {
+        const key = (apiKey || "").trim();
+        const encodedKey = encodeURIComponent(key);
+
+        const keylessChain = [
+          {
+            id: "esri",
+            label: "Esri Street Map",
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+            options: {
+              attribution: '&copy; Esri &amp; OpenStreetMap contributors',
+              maxZoom: 19,
+            },
+          },
+          {
+            id: "hot",
+            label: "Humanitarian OSM",
+            url: "https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",
+            options: {
+              attribution: '&copy; OpenStreetMap contributors, HOT',
+              subdomains: "abc",
+              maxZoom: 19,
+            },
+          },
+          {
+            id: "esri-topo",
+            label: "Esri Topo Map",
+            url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}",
+            options: {
+              attribution: '&copy; Esri',
+              maxZoom: 19,
+            },
+          },
+        ];
+
+        const keyedProviders = {
+          geoapify: key
+            ? {
+                id: "geoapify",
+                label: "Geoapify Maps",
+                url: `https://maps.geoapify.com/v1/tile/osm-bright/{z}/{x}/{y}.png?apiKey=${encodedKey}`,
+                options: { attribution: '&copy; Geoapify &copy; OpenStreetMap', maxZoom: 20 },
+              }
+            : null,
+          mapbox: key
+            ? {
+                id: "mapbox",
+                label: "Mapbox Streets",
+                url: `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=${encodedKey}`,
+                options: { attribution: '&copy; Mapbox &copy; OpenStreetMap', tileSize: 256, maxZoom: 19 },
+              }
+            : null,
+          stadia: key
+            ? {
+                id: "stadia",
+                label: "Stadia Maps",
+                url: `https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png?api_key=${encodedKey}`,
+                options: { attribution: '&copy; Stadia Maps &copy; OpenStreetMap', maxZoom: 20 },
+              }
+            : null,
+        };
+
+        // Auto-detect provider if user supplied an API key
+        if (provider === "auto" && key) {
+          const detected = key.startsWith("pk.") ? keyedProviders.mapbox : keyedProviders.geoapify;
+          return [detected, ...keylessChain].filter(Boolean);
+        }
+
+        if (keyedProviders[provider]) {
+          return [keyedProviders[provider], ...keylessChain];
+        }
+
+        const preferred = keylessChain.find((p) => p.id === provider);
+        if (preferred) {
+          return [preferred, ...keylessChain.filter((p) => p.id !== provider)];
+        }
+
+        return keylessChain;
+      }
+
+      function attachTileLayerWithFallback(chain, index = 0) {
+        if (!map || !chain.length) return;
+        const spec = chain[index] || chain[0];
+        activeTileIndex = index;
+
+        if (baseTileLayer && map.hasLayer(baseTileLayer)) {
+          map.removeLayer(baseTileLayer);
+        }
+
+        if (els.mapProviderBadge) {
+          els.mapProviderBadge.textContent = spec.label;
+        }
+
+        let errorCount = 0;
+        let switched = false;
+        const layer = L.tileLayer(spec.url, spec.options);
+
+        layer.on("tileerror", () => {
+          errorCount += 1;
+          if (!switched && errorCount >= 3 && index + 1 < chain.length) {
+            switched = true;
+            attachTileLayerWithFallback(chain, index + 1);
+          }
+        });
+
+        baseTileLayer = layer.addTo(map);
+      }
+
+      function loadStylesheetFallback(href) {
+        if (document.querySelector(`link[href="${href}"]`)) return;
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = href;
+        document.head.appendChild(link);
+      }
+
+      function loadScriptFallback(src) {
+        return new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.async = true;
+          s.onload = () => resolve();
+          s.onerror = () => reject(new Error(`Failed to load ${src}`));
+          document.head.appendChild(s);
+        });
+      }
+
+      async function ensureLeafletReady() {
+        if (typeof window.L !== "undefined") return true;
+        const fallbacks = [
+          {
+            css: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",
+            js: "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+          },
+          {
+            css: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+            js: "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+          },
+        ];
+        for (const fb of fallbacks) {
+          try {
+            loadStylesheetFallback(fb.css);
+            await loadScriptFallback(fb.js);
+            if (typeof window.L !== "undefined") return true;
+          } catch (_) {}
+        }
+        return typeof window.L !== "undefined";
+      }
+
+      function renderOfflineMapFallback() {
+        const container = document.getElementById("leaflet-map");
+        if (!container) return;
+        if (els.mapProviderBadge) els.mapProviderBadge.textContent = "Offline Mysuru Map";
+        container.innerHTML = `
+          <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#F4EFE6]">
+            <p class="font-editorial text-lg font-semibold text-[#1C1917]">Mysuru Relief &amp; Surplus Coverage</p>
+            <p class="text-xs text-[#57534E] mt-1 max-w-md">
+              Map tiles could not load from external servers on this network. All Mysuru surplus listings remain active on the Rescue Board below.
+            </p>
+          </div>
+        `;
+      }
+
+      // Utility: HTML Escaping to prevent XSS in DOM/Popups
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function generateId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+      }
+
+      function formatCurrency(amount) {
+        const num = Number(amount) || 0;
+        return Number.isInteger(num)
+          ? "₹" + num.toLocaleString("en-IN")
+          : "₹" + num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function formatRelativeTime(isoString) {
+        if (!isoString) return "Just now";
+        const ts = Date.parse(isoString);
+        if (Number.isNaN(ts)) return "Recently";
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 45) return "Just now";
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}m ago`;
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return `${diffHr}h ago`;
+        const diffDay = Math.floor(diffHr / 24);
+        if (diffDay < 30) return `${diffDay}d ago`;
+        return new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      }
+
+      function getInitials(name) {
+        const clean = (name || "AS").trim();
+        if (!clean || clean.toLowerCase() === "anonymous supporter") return "AS";
+        const parts = clean.split(/\s+/).filter(Boolean);
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      // Deterministic small offset so multiple pins in the same city stay clickable
+      function deterministicOffset(seedStr) {
+        let hash = 0;
+        const s = String(seedStr || "seed");
+        for (let i = 0; i < s.length; i++) {
+          hash = ((hash << 5) - hash) + s.charCodeAt(i);
+          hash |= 0;
+        }
+        const latOffset = ((hash % 100) / 100) * 0.04;
+        const lngOffset = (((hash >> 4) % 100) / 100) * 0.04;
+        return [latOffset, lngOffset];
+      }
+
+      function resolveCoordsLocally(locationStr, seedId) {
+        const normalized = String(locationStr || "").trim().toLowerCase();
+        const [dLat, dLng] = deterministicOffset(seedId || normalized);
+
+        if (state.geocodeCache[normalized]) {
+          const base = state.geocodeCache[normalized];
+          return { coords: [base[0] + dLat * 0.08, base[1] + dLng * 0.08], matched: true };
+        }
+
+        // Full string exact match first (handles e.g. "hebbal, bengaluru")
+        if (CITY_COORDS[normalized]) {
+          const base = CITY_COORDS[normalized];
+          return { coords: [base[0] + dLat * 0.08, base[1] + dLng * 0.08], matched: true };
+        }
+
+        // Disambiguate Bengaluru/other explicit city mentions before short locality tokens
+        for (const [key, coords] of Object.entries(CITY_COORDS)) {
+          if (key.includes(",") && normalized.includes(key)) {
+            return { coords: [coords[0] + dLat * 0.08, coords[1] + dLng * 0.08], matched: true };
+          }
+        }
+
+        // Exact comma-split primary locality match
+        const primaryToken = normalized.split(",")[0].trim();
+        if (CITY_COORDS[primaryToken]) {
+          const base = CITY_COORDS[primaryToken];
+          return { coords: [base[0] + dLat * 0.08, base[1] + dLng * 0.08], matched: true };
+        }
+
+        // Substring match against Mysuru localities & Indian cities
+        for (const [key, coords] of Object.entries(CITY_COORDS)) {
+          if (normalized.includes(key)) {
+            return { coords: [coords[0] + dLat * 0.08, coords[1] + dLng * 0.08], matched: true };
+          }
+        }
+
+        // Local fallback anchored in Mysuru so any new local address stays visible on map
+        if (normalized.includes("mysuru") || normalized.includes("mysore") || !normalized.includes(",")) {
+          return {
+            coords: [MYSURU_CENTER[0] + dLat * 0.4, MYSURU_CENTER[1] + dLng * 0.4],
+            matched: false,
+          };
+        }
+
+        return { coords: [15.5 + dLat * 12, 76.5 + dLng * 12], matched: false };
+      }
+
+      async function tryGeocodeUnknownLocation(locationStr) {
+        const normalized = String(locationStr || "").trim().toLowerCase();
+        if (!normalized || state.geocodeCache[normalized]) return null;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 2200);
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(locationStr)}`;
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) return null;
+          const results = await res.json();
+          if (Array.isArray(results) && results.length > 0) {
+            const coords = [parseFloat(results[0].lat), parseFloat(results[0].lon)];
+            if (Number.isFinite(coords[0]) && Number.isFinite(coords[1])) {
+              state.geocodeCache[normalized] = coords;
+              return coords;
+            }
+          }
+        } catch (_) {
+          // Graceful silent fallback when offline or rate-limited
+        } finally {
+          clearTimeout(timer);
+        }
+        return null;
+      }
+
+      // Demo Mode Seed Data (localStorage)
+      function buildSeedDemoData() {
+        const now = Date.now();
+        const minsAgo = (m) => new Date(now - m * 60 * 1000).toISOString();
+
+        const donations = [
+          {
+            pk: "DONATION",
+            sk: minsAgo(6),
+            id: "seed-don-1",
+            donor: "Ananya Deshmukh",
+            amount: 500,
+            meals: 20,
+            region: "Mysuru Community Kitchens",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(19),
+            id: "seed-don-2",
+            donor: "Rohan Kulkarni",
+            amount: 250,
+            meals: 10,
+            region: "Mysuru Student & Elder Hostels",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(42),
+            id: "seed-don-3",
+            donor: "Anonymous Supporter",
+            amount: 1000,
+            meals: 40,
+            region: "Mysuru Community Kitchens",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(75),
+            id: "seed-don-4",
+            donor: "Meenakshi Gowda",
+            amount: 750,
+            meals: 30,
+            region: "Karnataka Rural Food Relief",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(130),
+            id: "seed-don-5",
+            donor: "Karthik Rajagopal",
+            amount: 200,
+            meals: 8,
+            region: "Mysuru Community Kitchens",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(195),
+            id: "seed-don-6",
+            donor: "Divya Shetty",
+            amount: 100,
+            meals: 4,
+            region: "Mysuru Student & Elder Hostels",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(290),
+            id: "seed-don-7",
+            donor: "Dr. Suresh Hegde",
+            amount: 400,
+            meals: 16,
+            region: "India Emergency Food Aid",
+          },
+          {
+            pk: "DONATION",
+            sk: minsAgo(410),
+            id: "seed-don-8",
+            donor: "Nandini Bhat",
+            amount: 300,
+            meals: 12,
+            region: "Mysuru Community Kitchens",
+          },
+        ];
+
+        const surplus_listings = [
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(12),
+            id: "seed-sur-1",
+            org: "Mylari Heritage Kitchen",
+            food: "Freshly steamed idli batches, coconut chutney & hot sambar packs",
+            servings: 75,
+            location: "Nazarbad, Mysuru",
+            status: "Available",
+          },
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(28),
+            id: "seed-sur-2",
+            org: "Gokulam Organic Café",
+            food: "Warm millet khichdi bowls, vegetable pulao & spiced buttermilk",
+            servings: 60,
+            location: "Gokulam, Mysuru",
+            status: "Available",
+          },
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(47),
+            id: "seed-sur-3",
+            org: "Kuvempunagar Annapoorna Trust",
+            food: "Unserved kalyana mantapa bisibele bath, curd rice & kesari bath trays",
+            servings: 180,
+            location: "Kuvempunagar, Mysuru",
+            status: "Available",
+          },
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(84),
+            id: "seed-sur-4",
+            org: "Saraswathipuram Tiffin House",
+            food: "Whole-wheat chapati packs, dal tadka & mixed vegetable palya",
+            servings: 90,
+            location: "Saraswathipuram, Mysuru",
+            status: "Available",
+          },
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(125),
+            id: "seed-sur-5",
+            org: "Vijayanagar Harvest Bakery",
+            food: "Fresh multigrain bread loaves, buns & Nanjangud banana crates",
+            servings: 55,
+            location: "Vijayanagar, Mysuru",
+            status: "Available",
+          },
+          {
+            pk: "SURPLUS",
+            sk: minsAgo(180),
+            id: "seed-sur-6",
+            org: "VV Mohalla Spice Courtyard",
+            food: "Hot jeera rice, rajma masala & freshly packed phulka rotis",
+            servings: 110,
+            location: "VV Mohalla, Mysuru",
+            status: "Available",
+          },
+        ];
+
+        return { donations, surplus_listings };
+      }
+
+      function readDemoStore() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.donations) && Array.isArray(parsed.surplus_listings)) {
+              return parsed;
+            }
+          }
+        } catch (_) {
+          // Reset cleanly if localStorage is unavailable or malformed
+        }
+        const seeded = buildSeedDemoData();
+        writeDemoStore(seeded);
+        return seeded;
+      }
+
+      function writeDemoStore(store) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        } catch (_) {
+          // Ignore storage quota errors in private browsing
+        }
+      }
+
+      // Data Access Layer (Live AWS Lambda OR Graceful Demo Fallback)
+      async function fetchStatsFromSource() {
+        if (IS_DEMO_MODE) {
+          const store = readDemoStore();
+          const donations = [...store.donations].sort((a, b) => String(b.sk).localeCompare(String(a.sk)));
+          const surplus = [...store.surplus_listings].sort((a, b) => String(b.sk).localeCompare(String(a.sk)));
+          const donatedMeals = donations.reduce((sum, item) => sum + (Number(item.meals) || 0), 0);
+          return {
+            total_meals: BASE_MEALS_COUNT + donatedMeals,
+            recent_donations: donations.slice(0, 8),
+            surplus_listings: surplus,
+          };
+        }
+
+        const res = await fetch(`${BASE_API_URL}/stats`, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) {
+          throw new Error(`Backend responded with HTTP ${res.status}`);
+        }
+        return await res.json();
+      }
+
+      async function postDonationToSource(payload) {
+        if (IS_DEMO_MODE) {
+          const store = readDemoStore();
+          const item = {
+            pk: "DONATION",
+            sk: new Date().toISOString(),
+            id: generateId(),
+            donor: payload.donor,
+            amount: payload.amount,
+            meals: Math.max(1, Math.round(payload.amount / MEAL_COST_INR)),
+            region: payload.region,
+          };
+          store.donations.unshift(item);
+          writeDemoStore(store);
+          return item;
+        }
+
+        const res = await fetch(`${BASE_API_URL}/donate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Donation failed (HTTP ${res.status})`);
+        }
+        return data;
+      }
+
+      async function postSurplusToSource(payload) {
+        if (IS_DEMO_MODE) {
+          const store = readDemoStore();
+          const item = {
+            pk: "SURPLUS",
+            sk: new Date().toISOString(),
+            id: generateId(),
+            org: payload.org,
+            food: payload.food,
+            servings: payload.servings,
+            location: payload.location,
+            status: "Available",
+          };
+          store.surplus_listings.unshift(item);
+          writeDemoStore(store);
+          return item;
+        }
+
+        const res = await fetch(`${BASE_API_URL}/surplus`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || `Surplus submission failed (HTTP ${res.status})`);
+        }
+        return data;
+      }
+
+      // UI Rendering & Animations
+      function animateCounter(targetValue) {
+        const startValue = state.displayedMeals;
+        const endValue = Number(targetValue) || BASE_MEALS_COUNT;
+        state.totalMeals = endValue;
+
+        if (startValue === endValue) {
+          els.totalMealsCounter.textContent = endValue.toLocaleString();
+          return;
+        }
+
+        const duration = 650;
+        const startTime = performance.now();
+
+        function step(now) {
+          const progress = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const current = Math.round(startValue + (endValue - startValue) * eased);
+          state.displayedMeals = current;
+          els.totalMealsCounter.textContent = current.toLocaleString();
+          if (progress < 1) {
+            requestAnimationFrame(step);
+          } else {
+            state.displayedMeals = endValue;
+            els.totalMealsCounter.textContent = endValue.toLocaleString();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      function updateCalculatorUI(amount) {
+        const clamped = Math.max(50, Math.min(5000, Math.round(Number(amount) || 500)));
+        state.selectedAmount = clamped;
+        const meals = Math.max(1, Math.round(clamped / MEAL_COST_INR));
+
+        els.donationSlider.value = String(clamped);
+        const pct = ((clamped - 50) / (5000 - 50)) * 100;
+        els.donationSlider.style.setProperty("--slider-pct", `${pct.toFixed(2)}%`);
+
+        els.calcAmountDisplay.textContent = formatCurrency(clamped);
+        els.calcMealsDisplay.textContent = meals.toLocaleString("en-IN");
+        els.sliderLiveBadge.textContent = `${formatCurrency(clamped)} INR`;
+
+        els.presetBtns.forEach((btn) => {
+          const presetVal = Number(btn.dataset.preset);
+          const isActive = presetVal === clamped;
+          btn.classList.toggle("bg-[#EA580C]", isActive);
+          btn.classList.toggle("border-[#EA580C]", isActive);
+          btn.classList.toggle("text-white", isActive);
+          btn.classList.toggle("shadow-sm", isActive);
+          btn.classList.toggle("shadow-[#EA580C]/20", isActive);
+
+          btn.classList.toggle("bg-[#FAF8F5]", !isActive);
+          btn.classList.toggle("border-[#E7E5E4]", !isActive);
+          btn.classList.toggle("text-[#1C1917]", !isActive);
+        });
+      }
+
+      function renderHeroSummaryStats() {
+        const totalServings = state.surplusListings.reduce(
+          (sum, item) => sum + (Number(item.servings) || 0),
+          0
+        );
+        const activeCount = state.surplusListings.length;
+        els.statSurplusServings.textContent = `${totalServings.toLocaleString()} servings`;
+        els.statActivePickups.textContent = `${activeCount} ${activeCount === 1 ? "pickup" : "pickups"}`;
+        els.surplusCountBadge.textContent = `${activeCount} Available ${activeCount === 1 ? "Listing" : "Listings"}`;
+      }
+
+      function renderSurplusBoard() {
+        renderHeroSummaryStats();
+
+        if (!state.surplusListings.length) {
+          els.surplusGrid.innerHTML = `
+            <div class="col-span-full bg-white border border-dashed border-[#E7E5E4] rounded-3xl p-10 text-center">
+              <p class="font-editorial text-xl font-semibold text-[#1C1917]">No surplus pickups posted yet</p>
+              <p class="text-sm text-[#57534E] mt-2">Click "Post Surplus Food" to share available meals with local rescue teams.</p>
+            </div>
+          `;
+          return;
+        }
+
+        els.surplusGrid.innerHTML = state.surplusListings
+          .map((item) => {
+            const safeId = escapeHtml(item.id || item.sk);
+            const safeOrg = escapeHtml(item.org);
+            const safeFood = escapeHtml(item.food);
+            const safeLocation = escapeHtml(item.location);
+            const safeStatus = escapeHtml(item.status || "Available");
+            const servings = Number(item.servings) || 0;
+            const relTime = escapeHtml(formatRelativeTime(item.sk));
+
+            return `
+              <article class="group bg-white border border-[#E7E5E4] hover:border-[#EA580C]/50 rounded-3xl p-6 shadow-sm hover:shadow-[0_14px_34px_-16px_rgba(28,25,23,0.14)] transition-all flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center justify-between gap-2 mb-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                      <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+                      ${safeStatus}
+                    </span>
+                    <span class="text-xs font-medium text-[#78716C]">${relTime}</span>
+                  </div>
+
+                  <h3 class="font-editorial text-xl font-semibold text-[#1C1917] leading-snug">
+                    ${safeOrg}
+                  </h3>
+                  <p class="text-sm text-[#57534E] mt-2 leading-relaxed">
+                    ${safeFood}
+                  </p>
+                </div>
+
+                <div class="mt-6 pt-4 border-t border-[#E7E5E4] space-y-3">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="inline-flex items-center gap-1.5 font-medium text-[#57534E]">
+                      <svg class="w-3.5 h-3.5 text-[#EA580C] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                        <circle cx="12" cy="10" r="3" />
+                      </svg>
+                      ${safeLocation}
+                    </span>
+                    <span class="px-2.5 py-1 rounded-full font-semibold bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA] tabular-nums">
+                      ${servings.toLocaleString()} servings
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-locate-id="${safeId}"
+                    class="locate-map-btn w-full py-2 px-3 rounded-xl bg-[#FAF8F5] hover:bg-[#1C1917] text-[#1C1917] hover:text-white text-xs font-semibold border border-[#E7E5E4] hover:border-[#1C1917] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>Locate on Surplus Map</span>
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      function renderLedger() {
+        if (!state.recentDonations.length) {
+          els.ledgerList.innerHTML = `
+            <li class="px-6 py-10 text-center text-sm text-[#57534E]">
+              No donations recorded yet. Be the first to fund meals above!
+            </li>
+          `;
+          return;
+        }
+
+        els.ledgerList.innerHTML = state.recentDonations
+          .slice(0, 8)
+          .map((item) => {
+            const safeDonor = escapeHtml(item.donor || "Anonymous Supporter");
+            const safeRegion = escapeHtml(item.region || "Mysuru Community Kitchens");
+            const initials = escapeHtml(getInitials(item.donor));
+            const amountStr = escapeHtml(formatCurrency(item.amount));
+            const meals = Number(item.meals) || 0;
+            const relTime = escapeHtml(formatRelativeTime(item.sk));
+            const isNewest = state.latestDonationId && item.id === state.latestDonationId;
+
+            return `
+              <li class="px-5 sm:px-7 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isNewest ? "animate-row-in" : ""} hover:bg-[#FAF8F5]/70 transition-colors">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <div class="w-10 h-10 rounded-full bg-[#F5F1EA] border border-[#E7E5E4] flex items-center justify-center text-xs font-bold text-[#1C1917] shrink-0">
+                    ${initials}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-sm text-[#1C1917] truncate">${safeDonor}</span>
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FAF8F5] text-[#57534E] border border-[#E7E5E4]">
+                        ${safeRegion}
+                      </span>
+                    </div>
+                    <p class="text-xs text-[#78716C] mt-0.5">Verified contribution &bull; ${relTime}</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-3 pl-[54px] sm:pl-0 shrink-0">
+                  <span class="text-sm font-bold text-[#1C1917] tabular-nums">${amountStr}</span>
+                  <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0] tabular-nums">
+                    +${meals.toLocaleString()} meals
+                  </span>
+                </div>
+              </li>
+            `;
+          })
+          .join("");
+      }
+
+      // Leaflet Map Initialization & Rendering (centered on Mysuru)
+      async function initMap() {
+        const ready = await ensureLeafletReady();
+        if (!ready) {
+          renderOfflineMapFallback();
+          return;
+        }
+
+        map = L.map("leaflet-map", {
+          center: MYSURU_CENTER,
+          zoom: 12,
+          minZoom: 2,
+          maxZoom: 18,
+          scrollWheelZoom: false,
+          worldCopyJump: true,
+        });
+
+        const cfg = getSavedMapConfig();
+        if (els.mapProviderSelect) els.mapProviderSelect.value = cfg.provider;
+        if (els.mapApiKeyInput) els.mapApiKeyInput.value = cfg.apiKey;
+
+        const chain = buildTileProviderChain(cfg.provider, cfg.apiKey);
+        attachTileLayerWithFallback(chain, 0);
+
+        hubsLayer = L.layerGroup().addTo(map);
+        surplusLayer = L.layerGroup().addTo(map);
+
+        renderHubPins();
+        renderSurplusPins();
+
+        // Ensure map tiles size properly after layout/fonts settle or when scrolled into view
+        setTimeout(() => map && map.invalidateSize(), 250);
+        window.addEventListener("resize", () => map && map.invalidateSize());
+        if ("IntersectionObserver" in window) {
+          const mapEl = document.getElementById("leaflet-map");
+          if (mapEl) {
+            const observer = new IntersectionObserver((entries) => {
+              if (entries.some((entry) => entry.isIntersecting) && map) {
+                map.invalidateSize();
+              }
+            });
+            observer.observe(mapEl);
+          }
+        }
+      }
+
+      function renderHubPins() {
+        if (!hubsLayer) return;
+        hubsLayer.clearLayers();
+
+        RELIEF_HUBS.forEach((hub) => {
+          const icon = L.divIcon({
+            className: "",
+            html: `<div class="hub-marker-core" title="${escapeHtml(hub.name)}"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+          });
+
+          const popupHtml = `
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                  Active Relief Hub
+                </span>
+              </div>
+              <div>
+                <h4 class="font-editorial text-base font-semibold text-[#1C1917] leading-snug">${escapeHtml(hub.name)}</h4>
+                <p class="text-xs text-[#57534E] mt-0.5">${escapeHtml(hub.location)}</p>
+              </div>
+              <div class="pt-1.5 border-t border-[#E7E5E4] text-xs text-[#57534E] space-y-1">
+                <p><strong class="text-[#1C1917]">Fund:</strong> ${escapeHtml(hub.region)}</p>
+                <p><strong class="text-[#1C1917]">Capacity:</strong> ${escapeHtml(hub.capacity)}</p>
+              </div>
+            </div>
+          `;
+
+          L.marker(hub.coords, { icon }).bindPopup(popupHtml).addTo(hubsLayer);
+        });
+      }
+
+      function createSurplusMarker(item, coords) {
+        const icon = L.divIcon({
+          className: "custom-surplus-marker",
+          html: `
+            <div class="surplus-marker-pulse"></div>
+            <div class="surplus-marker-core"></div>
+          `,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+          popupAnchor: [0, -10],
+        });
+
+        const safeOrg = escapeHtml(item.org);
+        const safeFood = escapeHtml(item.food);
+        const safeLocation = escapeHtml(item.location);
+        const safeStatus = escapeHtml(item.status || "Available");
+        const servings = Number(item.servings) || 0;
+        const relTime = escapeHtml(formatRelativeTime(item.sk));
+
+        const popupHtml = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F0FDF4] text-[#15803D] border border-[#BBF7D0]">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>
+                ${safeStatus}
+              </span>
+              <span class="text-[10px] font-medium text-[#78716C]">${relTime}</span>
+            </div>
+            <div>
+              <h4 class="font-editorial text-base font-semibold text-[#1C1917] leading-snug">${safeOrg}</h4>
+              <p class="text-xs text-[#57534E] mt-1 leading-relaxed">${safeFood}</p>
+            </div>
+            <div class="pt-2 border-t border-[#E7E5E4] flex items-center justify-between gap-2 text-xs">
+              <span class="font-medium text-[#57534E]">${safeLocation}</span>
+              <span class="px-2 py-0.5 rounded-full font-semibold bg-[#FFF7ED] text-[#EA580C] border border-[#FED7AA]">
+                ${servings.toLocaleString()} servings
+              </span>
+            </div>
+          </div>
+        `;
+
+        return L.marker(coords, { icon }).bindPopup(popupHtml);
+      }
+
+      function renderSurplusPins() {
+        if (!surplusLayer || !map) return;
+        surplusLayer.clearLayers();
+        state.mapMarkersById = {};
+
+        state.surplusListings.forEach((item) => {
+          const itemKey = String(item.id || item.sk);
+          const resolved = resolveCoordsLocally(item.location, itemKey);
+          const marker = createSurplusMarker(item, resolved.coords);
+          marker.addTo(surplusLayer);
+          state.mapMarkersById[itemKey] = marker;
+
+          // If city wasn't in our local dictionary, asynchronously try Nominatim and reposition smoothly
+          if (!resolved.matched) {
+            tryGeocodeUnknownLocation(item.location).then((exactCoords) => {
+              if (exactCoords && state.mapMarkersById[itemKey]) {
+                const [dLat, dLng] = deterministicOffset(itemKey);
+                state.mapMarkersById[itemKey].setLatLng([
+                  exactCoords[0] + dLat * 0.2,
+                  exactCoords[1] + dLng * 0.2,
+                ]);
+              }
+            });
+          }
+        });
+
+        applyMapFilter(state.mapFilter);
+      }
+
+      function applyMapFilter(filter) {
+        state.mapFilter = filter;
+        if (map && hubsLayer && surplusLayer) {
+          if (filter === "all") {
+            if (!map.hasLayer(hubsLayer)) map.addLayer(hubsLayer);
+            if (!map.hasLayer(surplusLayer)) map.addLayer(surplusLayer);
+          } else if (filter === "surplus") {
+            if (map.hasLayer(hubsLayer)) map.removeLayer(hubsLayer);
+            if (!map.hasLayer(surplusLayer)) map.addLayer(surplusLayer);
+          } else if (filter === "hubs") {
+            if (!map.hasLayer(hubsLayer)) map.addLayer(hubsLayer);
+            if (map.hasLayer(surplusLayer)) map.removeLayer(surplusLayer);
+          }
+        }
+
+        els.mapFilterBtns.forEach((btn) => {
+          const isActive = btn.dataset.mapFilter === filter;
+          btn.classList.toggle("bg-[#1C1917]", isActive);
+          btn.classList.toggle("text-white", isActive);
+          btn.classList.toggle("bg-white", !isActive);
+          btn.classList.toggle("text-[#57534E]", !isActive);
+          btn.classList.toggle("border", !isActive);
+          btn.classList.toggle("border-[#E7E5E4]", !isActive);
+        });
+      }
+
+      function focusListingOnMap(listingId) {
+        const marker = state.mapMarkersById[listingId];
+        if (!marker || !map) return;
+
+        if (state.mapFilter === "hubs") {
+          applyMapFilter("all");
+        }
+
+        document.getElementById("surplus-map").scrollIntoView({ behavior: "smooth", block: "center" });
+        setTimeout(() => {
+          map.flyTo(marker.getLatLng(), 14, { duration: 0.9 });
+          setTimeout(() => marker.openPopup(), 450);
+        }, 260);
+      }
+
+      // Toast Notification System
+      function showToast(title, message, variant = "success") {
+        const toast = document.createElement("div");
+        const isError = variant === "error";
+        toast.className = `pointer-events-auto bg-white border ${
+          isError ? "border-red-200" : "border-[#BBF7D0]"
+        } rounded-2xl p-4 shadow-[0_18px_40px_-14px_rgba(28,25,23,0.24)] flex items-start gap-3 transition-all duration-300 translate-y-2 opacity-0`;
+
+        const iconHtml = isError
+          ? `<div class="w-8 h-8 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+             </div>`
+          : `<div class="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center shrink-0">
+               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+             </div>`;
+
+        toast.innerHTML = `
+          ${iconHtml}
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold text-[#1C1917]">${escapeHtml(title)}</p>
+            <p class="text-xs text-[#57534E] mt-0.5 leading-relaxed">${escapeHtml(message)}</p>
+          </div>
+          <button type="button" aria-label="Dismiss notification" class="text-[#78716C] hover:text-[#1C1917] p-0.5 cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        `;
+
+        const dismiss = () => {
+          toast.classList.add("opacity-0", "translate-y-2");
+          setTimeout(() => toast.remove(), 250);
+        };
+
+        toast.querySelector("button").addEventListener("click", dismiss);
+        els.toastContainer.appendChild(toast);
+
+        requestAnimationFrame(() => {
+          toast.classList.remove("translate-y-2", "opacity-0");
+        });
+
+        setTimeout(dismiss, 4800);
+      }
+
+      // Slide-Over Drawer Controls
+      function openDrawer() {
+        els.drawerRoot.classList.remove("hidden");
+        document.body.classList.add("overflow-hidden");
+        requestAnimationFrame(() => {
+          els.drawerBackdrop.classList.remove("opacity-0");
+          els.drawerPanel.classList.remove("translate-x-full");
+        });
+        setTimeout(() => els.surplusOrg.focus(), 160);
+      }
+
+      function closeDrawer() {
+        els.drawerBackdrop.classList.add("opacity-0");
+        els.drawerPanel.classList.add("translate-x-full");
+        document.body.classList.remove("overflow-hidden");
+        setTimeout(() => {
+          els.drawerRoot.classList.add("hidden");
+        }, 280);
+      }
+
+      // Status Indicator Helpers
+      function configureEnvironmentIndicator() {
+        if (IS_DEMO_MODE) {
+          els.modeBadge.textContent = "Demo Fallback Mode";
+          els.resetDemoBtn.classList.remove("hidden");
+        } else {
+          els.modeBadge.textContent = "AWS Lambda Live";
+          els.modeBadge.classList.remove("text-[#57534E]", "bg-white/80");
+          els.modeBadge.classList.add("text-[#15803D]", "bg-[#F0FDF4]");
+          els.resetDemoBtn.classList.add("hidden");
+        }
+      }
+
+      function setOnlineStatus(online) {
+        if (online) {
+          els.statusText.textContent = "System Online";
+          els.statusPill.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-[#F0FDF4]/90 text-[#15803D] border border-[#BBF7D0] backdrop-blur-md shadow-sm whitespace-nowrap";
+          els.statusDot.className = "relative inline-flex rounded-full h-2 w-2 bg-[#16A34A]";
+          els.statusPing.className = "pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#16A34A]";
+        } else {
+          els.statusText.textContent = "Backend Offline";
+          els.statusPill.className = "inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 backdrop-blur-md shadow-sm whitespace-nowrap";
+          els.statusDot.className = "relative inline-flex rounded-full h-2 w-2 bg-amber-500";
+          els.statusPing.className = "hidden";
+        }
+      }
+
+      // Main Data Refresh
+      async function loadStats() {
+        try {
+          const data = await fetchStatsFromSource();
+          setOnlineStatus(true);
+          state.recentDonations = Array.isArray(data.recent_donations) ? data.recent_donations : [];
+          state.surplusListings = Array.isArray(data.surplus_listings) ? data.surplus_listings : [];
+
+          animateCounter(data.total_meals ?? BASE_MEALS_COUNT);
+          renderSurplusBoard();
+          renderSurplusPins();
+          renderLedger();
+        } catch (err) {
+          setOnlineStatus(false);
+          showToast(
+            "Unable to reach AWS Lambda API",
+            err.message || "Verify API_URL and Lambda Function URL CORS configuration.",
+            "error"
+          );
+        }
+      }
+
+      // Event Bindings
+      function bindEvents() {
+        // Calculator quick presets & slider
+        els.presetBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            updateCalculatorUI(Number(btn.dataset.preset));
+          });
+        });
+
+        els.donationSlider.addEventListener("input", (e) => {
+          updateCalculatorUI(Number(e.target.value));
+        });
+
+        // Donation Form Submit (POST /donate)
+        els.donateForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const amount = state.selectedAmount;
+          const donor = els.donorName.value.trim() || "Anonymous Supporter";
+          const region = els.allocationRegion.value || "Mysuru Community Kitchens";
+
+          els.fundMealsBtn.disabled = true;
+          els.fundBtnLabel.textContent = "Processing...";
+          els.fundBtnArrow.classList.add("hidden");
+
+          try {
+            const created = await postDonationToSource({ donor, amount, region });
+            const addedMeals = Number(created.meals) || Math.max(1, Math.round(amount / MEAL_COST_INR));
+
+            state.latestDonationId = created.id || created.sk;
+            state.recentDonations = [created, ...state.recentDonations].slice(0, 8);
+            animateCounter(state.totalMeals + addedMeals);
+            renderLedger();
+
+            els.donorName.value = "";
+            showToast(
+              `Thank you, ${created.donor || donor}!`,
+              `Your ${formatCurrency(created.amount || amount)} gift funded ${addedMeals.toLocaleString()} meals for ${created.region || region}.`
+            );
+          } catch (err) {
+            showToast("Donation Could Not Be Completed", err.message || "Please try again.", "error");
+          } finally {
+            els.fundMealsBtn.disabled = false;
+            els.fundBtnLabel.textContent = "Fund Meals Now";
+            els.fundBtnArrow.classList.remove("hidden");
+          }
+        });
+
+        // Drawer Triggers
+        els.navOpenDrawerBtn.addEventListener("click", openDrawer);
+        els.boardOpenDrawerBtn.addEventListener("click", openDrawer);
+        els.closeDrawerBtn.addEventListener("click", closeDrawer);
+        els.cancelDrawerBtn.addEventListener("click", closeDrawer);
+        els.drawerBackdrop.addEventListener("click", closeDrawer);
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && !els.drawerRoot.classList.contains("hidden")) {
+            closeDrawer();
+          }
+        });
+
+        // Quick city chips inside surplus drawer
+        els.cityChips.forEach((chip) => {
+          chip.addEventListener("click", () => {
+            els.surplusLocation.value = chip.dataset.city;
+            els.surplusLocation.focus();
+          });
+        });
+
+        // Surplus Form Submit (POST /surplus)
+        els.surplusForm.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const org = els.surplusOrg.value.trim();
+          const food = els.surplusFood.value.trim();
+          const servings = parseInt(els.surplusServings.value, 10);
+          const location = els.surplusLocation.value.trim();
+
+          if (!org || !food || !location || !Number.isFinite(servings) || servings <= 0) {
+            showToast("Missing Details", "Please complete all fields with a valid number of servings.", "error");
+            return;
+          }
+
+          els.submitSurplusBtn.disabled = true;
+          els.submitSurplusBtn.textContent = "Publishing...";
+
+          try {
+            const created = await postSurplusToSource({ org, food, servings, location });
+
+            // Pre-resolve coordinates if unknown so pin places smoothly
+            const resolved = resolveCoordsLocally(created.location, created.id || created.sk);
+            if (!resolved.matched) {
+              await tryGeocodeUnknownLocation(created.location);
+            }
+
+            state.surplusListings = [created, ...state.surplusListings];
+            renderSurplusBoard();
+            renderSurplusPins();
+
+            els.surplusForm.reset();
+            closeDrawer();
+
+            showToast(
+              "Surplus Food Posted",
+              `${created.org} (${Number(created.servings).toLocaleString()} servings in ${created.location}) is now live on the Rescue Board & Map.`
+            );
+
+            // Gently pan map to newly pinned surplus listing
+            const createdKey = String(created.id || created.sk);
+            const marker = state.mapMarkersById[createdKey];
+            if (marker && map) {
+              if (state.mapFilter === "hubs") applyMapFilter("all");
+              map.flyTo(marker.getLatLng(), 13, { duration: 0.9 });
+              setTimeout(() => marker.openPopup(), 550);
+            }
+          } catch (err) {
+            showToast("Unable to Post Surplus", err.message || "Please try again.", "error");
+          } finally {
+            els.submitSurplusBtn.disabled = false;
+            els.submitSurplusBtn.textContent = "Publish Surplus Listing";
+          }
+        });
+
+        // Event delegation for "Locate on Surplus Map" buttons on surplus cards
+        els.surplusGrid.addEventListener("click", (e) => {
+          const btn = e.target.closest(".locate-map-btn");
+          if (btn) {
+            focusListingOnMap(btn.dataset.locateId);
+          }
+        });
+
+        // Map Filters & Reset
+        els.mapFilterBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            applyMapFilter(btn.dataset.mapFilter);
+          });
+        });
+
+        els.resetMapViewBtn.addEventListener("click", () => {
+          if (map) {
+            map.flyTo(MYSURU_CENTER, 12, { duration: 0.8 });
+          }
+        });
+
+        els.indiaMapViewBtn.addEventListener("click", () => {
+          if (map) {
+            map.flyTo([20.5937, 78.9629], 5, { duration: 0.8 });
+          }
+        });
+
+        els.mapConfigToggleBtn.addEventListener("click", () => {
+          els.mapConfigPanel.classList.toggle("hidden");
+        });
+
+        els.applyMapConfigBtn.addEventListener("click", () => {
+          const provider = els.mapProviderSelect.value || "auto";
+          const apiKey = els.mapApiKeyInput.value.trim();
+          if (["geoapify", "mapbox", "stadia"].includes(provider) && !apiKey) {
+            showToast("API Key Required", "Enter a Geoapify, Mapbox, or Stadia API key, or choose a keyless map style.", "error");
+            return;
+          }
+          saveMapConfig(provider, apiKey);
+          const chain = buildTileProviderChain(provider, apiKey);
+          attachTileLayerWithFallback(chain, 0);
+          els.mapConfigPanel.classList.add("hidden");
+          showToast("Map Updated", `Switched map layer to ${chain[0].label}.`);
+        });
+
+        els.clearMapKeyBtn.addEventListener("click", () => {
+          els.mapProviderSelect.value = "auto";
+          els.mapApiKeyInput.value = "";
+          saveMapConfig("auto", "");
+          const chain = buildTileProviderChain("auto", "");
+          attachTileLayerWithFallback(chain, 0);
+          showToast("Key Cleared", "Restored free keyless Mysuru street map tiles.");
+        });
+
+        // Manual Feed Refresh
+        els.refreshStatsBtn.addEventListener("click", () => {
+          loadStats();
+          showToast("Ledger Synchronized", "Fetched latest meal totals and surplus rescue listings.");
+        });
+
+        // Demo Data Reset (only shown in Demo Mode)
+        els.resetDemoBtn.addEventListener("click", () => {
+          if (!IS_DEMO_MODE) return;
+          localStorage.removeItem(STORAGE_KEY);
+          state.latestDonationId = null;
+          loadStats();
+          showToast("Demo Data Restored", "Pre-seeded global relief and surplus rescue records reset.");
+        });
+      }
+
+      // Bootstrapping
+      document.addEventListener("DOMContentLoaded", () => {
+        configureEnvironmentIndicator();
+        updateCalculatorUI(500);
+        bindEvents();
+        loadStats();
+        initMap();
+
+        // Keep relative timestamps fresh every 30 seconds
+        setInterval(() => {
+          renderSurplusBoard();
+          renderLedger();
+        }, 30000);
+      });
+    })();
+  </script>
+</body>
+</html>
